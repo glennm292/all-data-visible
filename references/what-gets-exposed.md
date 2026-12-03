@@ -38,6 +38,14 @@ Logins and keys are never exposed: a file whose name looks like one (`token`, `s
 like one (`access_token`, `client_secret`, `api_key`, `encrypted_*`, ...) is dropped from every
 row, nested ones included (`read_table` in `collect.py`).
 
+## The catalog beside the export
+
+Each rebuild also writes `datasets.json` next to `workspace.json`: the `datasets` catalog alone
+(`id`, `group`, `rows`, `about` per dataset). Another app reads it to tell which datasets hold an
+app's or a skill's data without loading the whole export -- Context does, to put a Data view next
+to work with data behind it (group `app: <app>` / `project: <app>` / `skill: <skill>`, opened as
+`dactal.html?dbname=workspace&query=<id>`). Keep its shape when changing the catalog.
+
 ## Packaging related datasets
 
 Related datasets are one dataset whose value is **one plain object** (not a list holding an

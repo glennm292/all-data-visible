@@ -12,6 +12,7 @@ user-steered prose that cannot be chained headless.
 - ``fetch-frontend``  download the stock dactal.org front-end + engine + catalog
 - ``verify-queries``  run every saved query in an export through the real engine
 - ``verify-visual``   screenshot each analyses view in a headless browser
+- ``try-query``       run queries you wrote against this workspace's live export, before showing them
 
 Run: ``python3 scripts/run.py <subcommand> ...`` (from this skill's directory).
 fetch-frontend and verify-queries need only the Python stdlib + Node.js;
@@ -21,6 +22,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -133,6 +135,20 @@ def verify_visual(url: str, export_path: Path, out_dir: Path, tags: list[str]) -
     return subprocess.run(cmd).returncode
 
 
+WORKSPACE_EXPORT = Path("data/.apps/workspace-data/data/workspace.json")
+FILES_TREE = HERE.parent / "assets" / "app" / "src" / "workspace_data" / "assets" / "files_tree.cjs"
+
+
+def try_queries(queries: list[str], export_path: Path, engine: Path) -> tuple[dict, int]:
+    """Run queries not yet saved anywhere through the real engine, over a copy of the export holding only them."""
+    data = json.loads(export_path.read_text(encoding="utf-8"))
+    data["queries"] = [{"name": f"query {n}", "query": q} for n, q in enumerate(queries, 1)]
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as scratch:
+        copy = Path(scratch) / export_path.name
+        copy.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return verify_queries(copy, engine, strict=True, prepare=FILES_TREE)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -147,6 +163,11 @@ def main() -> None:
     p_vq.add_argument("--strict", action="store_true", help="also fail on empty/literal results")
     p_vq.add_argument("--json", action="store_true", help="emit the raw JSON report")
     p_vq.add_argument("--prepare", type=Path, help="module whose linkExport reshapes the export first (as the served page does)")
+
+    p_tq = sub.add_parser("try-query", help="run queries you wrote against the live export (from the workspace root)")
+    p_tq.add_argument("queries", nargs="+", help="DACTAL queries")
+    p_tq.add_argument("--export", type=Path, default=WORKSPACE_EXPORT, help="the export (default: this workspace's)")
+    p_tq.add_argument("--engine", type=Path, default=BUNDLED_ENGINE, help="dactal.js path (default: bundled snapshot)")
 
     p_vv = sub.add_parser("verify-visual", help="screenshot each saved-query view in a browser")
     p_vv.add_argument("--url", required=True, help="base URL serving the explorer (e.g. http://localhost:8080)")
@@ -165,6 +186,10 @@ def main() -> None:
             print(json.dumps(report, indent=2))
         else:
             _render_report(report)
+        raise SystemExit(code)
+    elif args.command == "try-query":
+        report, code = try_queries(args.queries, args.export, args.engine)
+        print(json.dumps(report["queries"], indent=2))
         raise SystemExit(code)
     elif args.command == "verify-visual":
         tags = args.tags or ["analyses"]

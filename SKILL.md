@@ -27,7 +27,9 @@ What it exposes, where each piece comes from, and how to extend it:
 - `assets/app/` -- the whole app (`workspace_data` package): `collect.py` (readers, one per
   kind of record), `export.py` (datasets, saved views, the tour), `runner.py` (serves the query
   page with the workspace glue), `export_test.py`, the manifest, icon, and the stock query page.
-- `scripts/run.py` -- DACTAL mechanics: `fetch-frontend`, `verify-queries`, `verify-visual`
+- `scripts/run.py` -- DACTAL mechanics: `fetch-frontend`, `verify-queries`, `verify-visual`,
+  and `try-query '<query>' ...` (from the workspace root: runs queries not saved anywhere against
+  the live export, to check one before showing it)
   (with `verify_queries.js`, `verify_visual.py`); `assets/dactal.js` is the engine snapshot.
 - `references/` -- the ethos, the DACTAL query language, linking, connectors and charts, the
   export format, getting current DACTAL files, what gets exposed, and project datasets.

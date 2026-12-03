@@ -431,12 +431,31 @@ def write_versions(path: Path, body: str, data: dict) -> None:
     tmp.replace(path)
 
 
+# The catalog alone (one row per dataset, with its group), written beside the export so another app
+# can tell which datasets belong to which app or skill without reading the whole export.
+CATALOG_FILE = "datasets.json"
+
+
+def write_catalog(path: Path, rows: list[dict]) -> None:
+    body = json.dumps([{k: r.get(k) for k in ("id", "group", "rows", "about")} for r in rows], ensure_ascii=False, indent=1)
+    try:
+        if path.read_text(encoding="utf-8") == body:
+            return
+    except OSError:
+        pass
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(body, encoding="utf-8")
+    tmp.replace(path)
+
+
 def write_export(path: Path, machine_max_age: float = machine_files.MAX_AGE_SECONDS) -> bool:
     """Rebuild the export and write it to ``path`` only when its content changed. Returns whether it did.
 
     The machine's folder tree is re-walked when its cache is older than ``machine_max_age``.
     """
     built = build_export(machine_max_age)
+    write_catalog(path.with_name(CATALOG_FILE), built["data"].get("datasets", []))
     # Not sort_keys: ``build_export`` already puts every object's properties in their logical order
     # (``logical``), and sorting here would alphabetize them.
     body = json.dumps(built, ensure_ascii=False, separators=(",", ":"))

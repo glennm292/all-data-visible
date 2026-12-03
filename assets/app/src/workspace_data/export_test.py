@@ -274,6 +274,15 @@ def test_export_is_rewritten_only_when_it_changes(workspace: Path) -> None:
     assert export.content_version(target) != version
 
 
+def test_the_catalog_is_written_beside_the_export_with_each_dataset_s_group(workspace: Path) -> None:
+    target = workspace / "out" / "workspace.json"
+    export.write_export(target)
+    catalog = json.loads((workspace / "out" / "datasets.json").read_text())
+    full = json.loads(target.read_text())["data"]["datasets"]
+    assert [(r["id"], r["group"]) for r in catalog] == [(r["id"], r["group"]) for r in full]
+    assert any(r["group"] != "workspace" for r in catalog)
+
+
 def test_read_table_handles_each_format(tmp_path: Path) -> None:
     _write(tmp_path / "a.tsv", "x\ty\n1\tfoo\n")
     _write(tmp_path / "b.json", json.dumps({"items": [{"k": 1}], "meta": "x"}))
